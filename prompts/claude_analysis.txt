@@ -1,0 +1,28 @@
+请对以下英文论文进行多维深度分析，并以严格 JSON 格式输出结果。
+
+【分析维度】
+1. summary: 约 300 字的中文摘要（覆盖背景、问题、方法、发现、结论）
+2. contrib: 3-5 条核心贡献，每条含 cn（中文）和 en（英文）字段
+3. method: 方法框架的 Markdown 描述（整体思路 + 关键步骤 + 技术亮点）
+4. pros_cons: 优缺点分析的 Markdown 描述（优点 + 局限性 + 改进方向）
+5. terms: 5-10 个关键术语，每条含 term、full_name、explanation、importance 字段
+
+【输出格式 — 严格 JSON，不要任何其他内容】
+⚠️ 重要：JSON 字符串内禁止使用中文弯引号 ""''，如需要引用请用「」代替。
+{
+  "title": "论文标题",
+  "summary": "中文摘要...",
+  "contrib": [
+    {"cn": "贡献一中文", "en": "Contribution 1 in English"},
+    {"cn": "贡献二中文", "en": "Contribution 2 in English"}
+  ],
+  "method": "### 整体思路\n...\n### 关键步骤\n...\n### 技术亮点\n...",
+  "pros_cons": "### 优点\n...\n### 局限性\n...\n### 改进方向\n...",
+  "terms": [
+    {"term": "Term1", "full_name": "Full Name", "explanation": "中文解释", "importance": "核心"},
+    {"term": "Term2", "full_name": "Full Name", "explanation": "中文解释", "importance": "重要"}
+  ]
+}
+
+【论文全文】
+{paper_text}
