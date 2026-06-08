@@ -103,17 +103,21 @@ def run_pipeline(pdf_path: str = None, text: str = None, title: str = None,
         pros_cons = result_dict.get("pros_cons", "") if result_dict else ""
         terms = result_dict.get("terms", "") if result_dict else ""
 
-        sections = result_dict.get("sections", []) if result_dict else []
-        paper_title = ""
-        if sections:
-            first = sections[0] if isinstance(sections[0], dict) else {}
-            paper_title = first.get("section", "")
+        # 解析论文元信息（由 analyze_paper 中 meta 任务提取）
+        meta = {}
+        meta_raw = result_dict.get("meta", "") if result_dict else ""
+        if meta_raw and isinstance(meta_raw, str):
+            try:
+                import json as _json
+                meta = _json.loads(meta_raw)
+            except Exception:
+                pass
 
         report_md = build_report(
-            title=result_title,
-            author=paper_title,
-            year="",
-            venue="",
+            title=meta.get("title", result_title),
+            author=meta.get("authors", ""),
+            year=meta.get("year", ""),
+            venue=meta.get("venue", ""),
             summary=summary,
             contrib=contrib,
             method=method,

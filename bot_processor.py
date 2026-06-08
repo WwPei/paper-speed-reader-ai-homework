@@ -27,7 +27,7 @@ import requests
 
 sys.path.insert(0, os.path.dirname(__file__))
 
-from src.feishu_publisher import get_tenant_access_token
+from src.feishu_publisher import get_tenant_access_token, send_feishu_message
 
 # ---------------------------------------------------------------------------
 # 配置
@@ -49,37 +49,6 @@ logger = logging.getLogger("bot")
 _processed_events: set = set()
 
 
-# ===================================================================
-# 消息发送
-# ===================================================================
-
-def reply_text(chat_id: str, text: str) -> bool:
-    """以机器人身份发送文本消息到指定 chat_id。"""
-    try:
-        token = get_tenant_access_token()
-        content = json.dumps({"text": text}, ensure_ascii=False)
-        resp = requests.post(
-            "https://open.feishu.cn/open-apis/im/v1/messages",
-            params={"receive_id_type": "chat_id"},
-            headers={
-                "Authorization": f"Bearer {token}",
-                "Content-Type": "application/json",
-            },
-            json={
-                "receive_id": chat_id,
-                "msg_type": "text",
-                "content": content,
-            },
-            timeout=15,
-        )
-        data = resp.json()
-        if data.get("code") != 0:
-            logger.error("发送消息失败: %s", data.get("msg"))
-            return False
-        return True
-    except Exception as exc:
-        logger.error("发送消息异常: %s", exc)
-        return False
 
 
 # ===================================================================
@@ -127,7 +96,7 @@ def process_paper_async(chat_id: str, paper_text: str, title: str = ""):
         if errors:
             msg_lines.append(f"⚠️ 注意: {len(errors)} 项分析任务未完成")
 
-        reply_text(chat_id, "\n".join(msg_lines))
+        send_feishu_message(chat_id, "\n".join(msg_lines))
         logger.info("[%s] 已回复摘要，开始发布文档...", chat_id[:20])
 
         # 后台发布文档，完成后追加回复
@@ -135,9 +104,9 @@ def process_paper_async(chat_id: str, paper_text: str, title: str = ""):
             try:
                 doc_url = publish_report(report_md, f"论文速读: {actual_title}")
                 if doc_url.startswith("http"):
-                    reply_text(chat_id, f"📋 完整报告已生成: {doc_url}")
+                    send_feishu_message(chat_id, f"📋 完整报告已生成: {doc_url}")
                 else:
-                    reply_text(chat_id, f"📁 报告已保存到本地: {doc_url}")
+                    send_feishu_message(chat_id, f"📁 报告已保存到本地: {doc_url}")
                 logger.info("[%s] 完成", chat_id[:20])
             except Exception as pub_err:
                 logger.error("[%s] 文档发布异常: %s", chat_id[:20], pub_err)
@@ -148,7 +117,7 @@ def process_paper_async(chat_id: str, paper_text: str, title: str = ""):
         elapsed = time.time() - t_start
         logger.error("[%s] 分析失败 (%.1fs): %s", chat_id[:20], elapsed, exc)
         traceback.print_exc()
-        reply_text(chat_id, f"❌ 分析失败 ({elapsed:.0f}s): {exc}\n请检查论文文本是否完整，或稍后重试。")
+        send_feishu_message(chat_id, f"❌ 分析失败 ({elapsed:.0f}s): {exc}\n请检查论文文本是否完整，或稍后重试。")
 
 
 # ===================================================================
@@ -169,17 +138,17 @@ def process_file_async(chat_id: str, message_id: str):
             timeout=15,
         )
         if msg_resp.status_code != 200:
-            reply_text(chat_id, f"❌ 获取消息失败 (HTTP {msg_resp.status_code})")
+            send_feishu_message(chat_id, f"❌ 获取消息失败 (HTTP {msg_resp.status_code})")
             return
 
         msg_data = msg_resp.json()
         if msg_data.get("code") != 0:
-            reply_text(chat_id, f"❌ 获取消息失败: {msg_data.get('msg')}")
+            send_feishu_message(chat_id, f"❌ 获取消息失败: {msg_data.get('msg')}")
             return
 
         items = msg_data.get("data", {}).get("items", [])
         if not items:
-            reply_text(chat_id, "❌ 消息内容为空")
+            send_feishu_message(chat_id, "❌ 消息内容为空")
             return
 
         raw_content = items[0].get("body", {}).get("content", "")
@@ -187,22 +156,21 @@ def process_file_async(chat_id: str, message_id: str):
             content_json = json.loads(raw_content)
             file_key = content_json.get("file_key", "")
         except json.JSONDecodeError:
-            reply_text(chat_id, "❌ 无法解析文件信息")
+            send_feishu_message(chat_id, "❌ 无法解析文件信息")
             return
 
         if not file_key:
-            reply_text(chat_id, "❌ 未找到文件标识")
+            send_feishu_message(chat_id, "❌ 未找到文件标识")
             return
 
-        # Step 2: 下载文件
+        # Step 2: 下载文件（使用标准 Drive 媒体下载 API）
         resp = requests.get(
-            f"https://open.feishu.cn/open-apis/im/v1/messages/{message_id}/resources/{file_key}",
+            f"https://open.feishu.cn/open-apis/drive/v1/medias/{file_key}/download",
             headers={"Authorization": f"Bearer {token}"},
-            params={"type": "file"},
             timeout=30,
         )
         if resp.status_code != 200:
-            reply_text(chat_id, f"❌ 文件下载失败 (HTTP {resp.status_code})")
+            send_feishu_message(chat_id, f"❌ 文件下载失败 (HTTP {resp.status_code})")
             return
 
         tmp_path = os.path.join(os.path.dirname(__file__), "output", f"_tmp_{chat_id[:8]}.pdf")
@@ -214,7 +182,7 @@ def process_file_async(chat_id: str, message_id: str):
             raw = extract_pdf_text(tmp_path)
             text = clean_text(raw)
         except Exception as exc:
-            reply_text(chat_id, f"❌ PDF 解析失败: {exc}\n请直接粘贴论文文本。")
+            send_feishu_message(chat_id, f"❌ PDF 解析失败: {exc}\n请直接粘贴论文文本。")
             return
         finally:
             try:
@@ -223,16 +191,16 @@ def process_file_async(chat_id: str, message_id: str):
                 pass
 
         if not text or len(text) < 100:
-            reply_text(chat_id, "❌ PDF 中未提取到有效文本。可能是扫描版 PDF，请直接粘贴文本。")
+            send_feishu_message(chat_id, "❌ PDF 中未提取到有效文本。可能是扫描版 PDF，请直接粘贴文本。")
             return
 
-        reply_text(chat_id, f"📥 文本提取完成 ({len(text)} 字符)，正在分析...")
+        send_feishu_message(chat_id, f"📥 文本提取完成 ({len(text)} 字符)，正在分析...")
         process_paper_async(chat_id, text, title="PDF论文")
 
     except Exception as exc:
         logger.error("文件处理异常: %s", exc)
         traceback.print_exc()
-        reply_text(chat_id, f"❌ 文件处理失败: {exc}")
+        send_feishu_message(chat_id, f"❌ 文件处理失败: {exc}")
 
 
 # ===================================================================
@@ -244,7 +212,7 @@ def is_greeting_or_short(text: str):
     greetings = {"你好", "hello", "hi", "在吗", "帮助", "help", "怎么用", "使用说明"}
     text_lower = text.lower().strip().rstrip("?？!！")
 
-    if text_lower in greetings or len(text) < 30:
+    if text_lower in greetings or len(text) < 200:
         return (
             "🤖 论文速读器\n\n"
             "**使用方法：**\n"
@@ -292,20 +260,20 @@ def handle_event(event: dict) -> None:
         text = content.replace("@_all", "").replace("@_user_1", "").strip()
 
         if not text:
-            reply_text(chat_id, "请发送论文文本或上传 PDF 文件，我来帮你速读。")
+            send_feishu_message(chat_id, "请发送论文文本或上传 PDF 文件，我来帮你速读。")
             return
 
         quick_reply = is_greeting_or_short(text)
         if quick_reply:
-            reply_text(chat_id, quick_reply)
+            send_feishu_message(chat_id, quick_reply)
             return
 
-        reply_text(chat_id, "📖 收到论文文本，正在分析中... (预计 30-60 秒)")
+        send_feishu_message(chat_id, "📖 收到论文文本，正在分析中... (预计 30-60 秒)")
         Thread(target=process_paper_async, args=(chat_id, text), daemon=True).start()
 
     # ---- 文件消息 ----
     elif message_type in ("file", "pdf"):
-        reply_text(chat_id, "📥 收到文件，正在下载解析...")
+        send_feishu_message(chat_id, "📥 收到文件，正在下载解析...")
         Thread(target=process_file_async, args=(chat_id, message_id), daemon=True).start()
 
     else:

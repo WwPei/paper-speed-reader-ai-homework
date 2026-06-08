@@ -58,6 +58,49 @@ _LOCAL_REPORT_DIR = os.path.join(
 
 
 # ===================================================================
+# 飞书消息发送（供 Bot 模块复用）
+# ===================================================================
+
+def send_feishu_message(chat_id: str, text: str) -> bool:
+    """以机器人身份发送文本消息到指定 chat_id。
+
+    供 bot_processor 等模块复用，避免各处重复实现飞书消息发送逻辑。
+
+    Args:
+        chat_id: 飞书会话 ID（群聊或单聊）。
+        text: 纯文本消息内容。
+
+    Returns:
+        发送成功返回 True，失败返回 False。
+    """
+    try:
+        token = get_tenant_access_token()
+        content = json.dumps({"text": text}, ensure_ascii=False)
+        resp = requests.post(
+            "https://open.feishu.cn/open-apis/im/v1/messages",
+            params={"receive_id_type": "chat_id"},
+            headers={
+                "Authorization": f"Bearer {token}",
+                "Content-Type": "application/json",
+            },
+            json={
+                "receive_id": chat_id,
+                "msg_type": "text",
+                "content": content,
+            },
+            timeout=15,
+        )
+        data = resp.json()
+        if data.get("code") != 0:
+            logger.error("发送消息失败: %s", data.get("msg"))
+            return False
+        return True
+    except Exception as exc:
+        logger.error("发送消息异常: %s", exc)
+        return False
+
+
+# ===================================================================
 # 策略一：飞书 REST API
 # ===================================================================
 

@@ -16,18 +16,18 @@ class TestParseContrib(unittest.TestCase):
     def test_string_format(self):
         import json
         contrib = json.dumps([
-            {"content": "提出了Transformer架构", "en": "Transformer Architecture"},
-            {"content": "验证了自注意力有效性", "en": "Self-Attention"},
+            {"cn": "提出了Transformer架构", "en": "Transformer Architecture"},
+            {"cn": "验证了自注意力有效性", "en": "Self-Attention"},
         ])
         result = _parse_contrib(contrib)
         self.assertIsInstance(result, list)
         self.assertGreaterEqual(len(result), 2)
-        self.assertIn("content", result[0])
+        self.assertIn("cn", result[0])
 
     def test_list_format(self):
         contrib = [
-            {"content": "提出了Transformer架构", "en": "Transformer Architecture"},
-            {"content": "验证了自注意力有效性", "en": "Self-Attention"},
+            {"cn": "提出了Transformer架构", "en": "Transformer Architecture"},
+            {"cn": "验证了自注意力有效性", "en": "Self-Attention"},
         ]
         result = _parse_contrib(contrib)
         self.assertEqual(len(result), 2)
@@ -36,7 +36,7 @@ class TestParseContrib(unittest.TestCase):
     def test_json_string(self):
         import json
         contrib = json.dumps([
-            {"content": "提出了Transformer架构", "en": "Transformer Architecture"},
+            {"cn": "提出了Transformer架构", "en": "Transformer Architecture"},
         ])
         result = _parse_contrib(contrib)
         self.assertEqual(len(result), 1)

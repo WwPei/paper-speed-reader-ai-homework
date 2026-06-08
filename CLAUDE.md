@@ -89,20 +89,14 @@ python cli/cli_main.py --pdf paper.pdf --no-publish
 python cli/cli_main.py --pdf paper.pdf --question "这篇论文的方法有什么局限？"
 ```
 
-### 启动 Webhook 服务（替代 Coze，本地测试）
+### 启动飞书长连接 Bot
+
 ```powershell
-python webhook_server.py
+python bot_processor.py
 ```
-然后用 ngrok 暴露公网：`ngrok http 5000`
 
-### 安全配置（飞书事件订阅）
-
-启动服务时会显示当前安全模式：
-- **未启用（不安全）**：未配置 VERIFICATION_TOKEN，不校验请求来源
-- **仅签名**：已配置 VERIFICATION_TOKEN，会验证 SHA256 签名
-- **加密+签名**：已配置 ENCRYPT_KEY，会 AES 解密请求体 + 签名验证
-
-配置步骤见下方「飞书安全密钥获取方法」。
+Bot 通过 lark-cli WebSocket 长连接实时接收飞书消息，
+收到论文文本或 PDF 后自动分析并回复。
 
 ### 运行测试
 ```powershell
@@ -129,18 +123,3 @@ python -m pytest tests/ -v
 | 分析结果为乱码 | Windows 编码 | 已内置 UTF-8 修复 |
 | 飞书发布失败 | App ID/Secret 是否正确 | 检查 `.env` 文件 |
 | 报告内容空 | Prompt 是否匹配 | 查看 `src/prompts.py` |
-| Webhook 403 签名错误 | VERIFICATION_TOKEN 是否正确 | 检查 `.env` 与飞书后台是否一致 |
-| Webhook 403 解密失败 | ENCRYPT_KEY 是否正确 | 完整复制飞书后台的 Encrypt Key |
-
-## 飞书安全密钥获取方法
-
-1. 打开 **飞书开放平台** → 你的应用 → 左侧菜单「事件与回调」
-2. 三个区域中找密钥：
-   - **事件配置**：页面顶部附近有 `Verification Token`（添加事件后才会显示）
-   - **加密策略**：页面下方，开启加密后能看到 `Encrypt Key`
-3. 复制到 `.env` 文件中：
-   ```
-   FEISHU_VERIFICATION_TOKEN=xxxxxx
-   FEISHU_ENCRYPT_KEY=xxxxxx（完整复制，不要漏字符）
-   ```
-4. 重启 `webhook_server.py`，观察启动日志确认安全模式已生效

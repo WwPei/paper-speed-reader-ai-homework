@@ -20,12 +20,6 @@ DEEPSEEK_BASE_URL = os.getenv("DEEPSEEK_BASE_URL", "https://api.deepseek.com")
 FEISHU_APP_ID = os.getenv("FEISHU_APP_ID", "")
 FEISHU_APP_SECRET = os.getenv("FEISHU_APP_SECRET", "")
 
-# 飞书事件订阅安全配置
-# Verification Token：用于签名校验（推荐配置）
-FEISHU_VERIFICATION_TOKEN = os.getenv("FEISHU_VERIFICATION_TOKEN", "")
-# Encrypt Key：用于请求体 AES 解密（如果飞书开启了加密模式则必须配置）
-FEISHU_ENCRYPT_KEY = os.getenv("FEISHU_ENCRYPT_KEY", "")
-
 FEISHU_DOC_PARENT_ID = os.getenv("FEISHU_DOC_PARENT_ID", "")
 FEISHU_TABLE_ID = os.getenv("FEISHU_TABLE_ID", "")
 FEISHU_TABLE_NAME = os.getenv("FEISHU_TABLE_NAME", "论文库")

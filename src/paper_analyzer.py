@@ -34,6 +34,7 @@ from src.prompts import (
     PROS_CONS_PROMPT,
     TERMS_PROMPT,
     QA_PROMPT,
+    META_PROMPT,
 )
 
 # ---------------------------------------------------------------------------
@@ -310,19 +311,7 @@ def analyze_paper(text: str, title: str = "Unknown") -> dict[str, Any]:
         "errors": [],
     }
 
-    # ---- Step 1: 章节识别（串行，为后续分析提供结构信息） ----
-    try:
-        sections_data: dict[str, Any] = identify_sections(truncated)
-        result["sections"] = sections_data.get("sections", [])
-        if sections_data.get("parse_error"):
-            result["errors"].append(
-                f"章节识别: {sections_data['parse_error']}"
-            )
-    except Exception as e:
-        logger.warning("章节识别失败: %s", e)
-        result["errors"].append(f"章节识别失败: {e}")
-
-    # ---- Step 2: 并行分析任务定义 ----
+    # ---- Step 1: 并行分析任务定义（含元信息提取） ----
     tasks: dict[str, tuple[str, str, str]] = {
         "summary": (
             SUMMARY_PROMPT(truncated),
@@ -349,10 +338,15 @@ def analyze_paper(text: str, title: str = "Unknown") -> dict[str, Any]:
             FLASH_MODEL,
             "你是一个专业的学术论文术语提取助手。",
         ),
+        "meta": (
+            META_PROMPT(truncated),
+            FLASH_MODEL,
+            "你是一个专业的学术论文元数据提取助手。",
+        ),
     }
 
-    # ---- Step 3: 并行执行分析任务 ----
-    with ThreadPoolExecutor(max_workers=5) as executor:
+    # ---- Step 2: 并行执行分析任务（6 项并行） ----
+    with ThreadPoolExecutor(max_workers=6) as executor:
         future_map: dict[Any, str] = {}
         for key, (task_prompt, task_model, task_system) in tasks.items():
             future = executor.submit(
